@@ -24,10 +24,10 @@ def main():
     print("Number of workers:", NUM_WORKERS)
 
 
-    pretrain, train_eval, test_eval, info = dataloader.get_datasets("bloodmnist", size = 28)
+    pretrain, train_eval, test_eval, info = dataloader.get_datasets("bloodmnist", size = 64)
 
 
-    loader = DataLoader(pretrain, batch_size=256, shuffle=True, drop_last=True, num_workers=10)
+    loader = DataLoader(pretrain, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
     model = simclr.SimCLR()
     trainer = simclr.SimCLRTrainer(model, loader, device=device, ckpt_name="128_last.pt")
