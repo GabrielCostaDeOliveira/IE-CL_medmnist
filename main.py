@@ -12,8 +12,10 @@ from neuralnet.models.logreg import LogisticRegression
 from neuralnet.trainers.logreg import LogRegTrainer
 from neuralnet.trainers.simclr import SimCLRTrainer
 
-
 from medmnist import INFO
+
+from sklearn.metrics import classification_report
+
 
 NUM_WORKERS = os.cpu_count()
 DIM_SIZE = 64
@@ -22,8 +24,8 @@ DATASET_NAME = "bloodmnist"
 device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
 
 
-def make_feature(simclr_model, dataset, batch_size=256):
-    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=NUM_WORKERS)
+def make_feature(simclr_model, dataclass, batch_size=256):
+    loader = DataLoader(dataclass, batch_size=batch_size, shuffle=False, num_workers=NUM_WORKERS)
 
     simclr_model.eval()
     with torch.no_grad():
@@ -50,7 +52,7 @@ def main():
     dataloader = DataLoader(dataclass, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
     model = simclr.SimCLR(proj_dim=PROJ_DIM)
-    trainer = SimCLRTrainer(model, dataloader, device=device, ckpt_name="last_simclr.pt")
+    trainer = SimCLRTrainer(model, dataloader, device=device, ckpt_name=f"last_simclr_{DATASET_NAME}.pt")
     trainer.fit(100)
 
     ###### train log reg
@@ -61,11 +63,23 @@ def main():
 
     info = INFO[DATASET_NAME]
     logreg_model = LogisticRegression(dim_in=512, dim_out=len(info["label"]))
-    logreg_trainer = LogRegTrainer(model=logreg_model, loader=feat_loader, ckpt_name="last_logreg.pt")
+    logreg_trainer = LogRegTrainer(model=logreg_model, loader=feat_loader, ckpt_name=f"last_logreg_{DATASET_NAME}.pt")
     logreg_trainer.fit(500)
 
     ######### test evaluation 
-   
+
+    test_ds = DataClass(split="test", transform=transforms.ToTensor(), size=DIM_SIZE, download=True)
+    test_feats, test_labels = make_feature(model, test_ds).tensors    # [N, 512], [N]
+
+    logreg_model.eval()
+    with torch.no_grad():
+        y_pred = logreg_model(test_feats.to(device)).argmax(dim=1).cpu()   # [N] predicted classes
+
+    class_names = [info["label"][str(i)] for i in range(len(info["label"]))]
+    report = classification_report(test_labels, y_pred, target_names=class_names, digits=4)
+    print(report)
+    with open(f"report_{DATASET_NAME}.txt", "w") as f:
+        f.write(report)  
 
 if __name__ == "__main__":
     main()
