@@ -1,20 +1,39 @@
 #!/usr/bin/env python
-# coding: utf-8
-
-# In[1]:
 import torch
+from torch.utils.data import DataLoader, TensorDataset, default_collate
 import torchvision
 from torchvision import transforms
 import os
 
-import dataloader 
+import data
 
-from torch.utils.data import DataLoader
-import simclr
+from neuralnet.models import simclr
+from neuralnet.models.logreg import LogisticRegression
+from neuralnet.trainers.logreg import LogRegTrainer
+from neuralnet.trainers.simclr import SimCLRTrainer
+
+
+from medmnist import INFO
+
+NUM_WORKERS = os.cpu_count()
+DIM_SIZE = 64
+PROJ_DIM = 128
+DATASET_NAME = "bloodmnist"
+device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
+
+
+def make_feature(simclr_model, dataset, batch_size=256):
+    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=NUM_WORKERS)
+
+    simclr_model.eval()
+    with torch.no_grad():
+        feats, labels = zip(*[(simclr_model(x.to(device))[0].cpu(), y) for x, y in loader])
+    feats = torch.cat(feats)                       # [N, 512]
+    labels = torch.cat(labels).squeeze(1).long()   # [N]
+    return TensorDataset(feats, labels)
 
 
 def main():
-    NUM_WORKERS = os.cpu_count()
 
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
@@ -23,17 +42,30 @@ def main():
     print("Device:", device)
     print("Number of workers:", NUM_WORKERS)
 
+    DataClass = data.getdataclass(DATASET_NAME, size = DIM_SIZE)
 
-    pretrain, train_eval, test_eval, info = dataloader.get_datasets("bloodmnist", size = 64)
+    dataclass = DataClass(split="train", transform=data.ContrastiveTransformations(DIM_SIZE), size=DIM_SIZE, download=True)
 
 
-    loader = DataLoader(pretrain, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
+    dataloader = DataLoader(dataclass, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
-    model = simclr.SimCLR()
-    trainer = simclr.SimCLRTrainer(model, loader, device=device, ckpt_name="128_last.pt")
+    model = simclr.SimCLR(proj_dim=PROJ_DIM)
+    trainer = SimCLRTrainer(model, dataloader, device=device, ckpt_name="last_simclr.pt")
     trainer.fit(100)
 
+    ###### train log reg
 
+    train_ds = DataClass(split="train", transform=transforms.ToTensor(), size=DIM_SIZE, download=True)
+
+    feat_loader  = DataLoader(make_feature(model, train_ds), batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
+
+    info = INFO[DATASET_NAME]
+    logreg_model = LogisticRegression(dim_in=512, dim_out=len(info["label"]))
+    logreg_trainer = LogRegTrainer(model=logreg_model, loader=feat_loader, ckpt_name="last_logreg.pt")
+    logreg_trainer.fit(500)
+
+    ######### test evaluation 
+   
 
 if __name__ == "__main__":
     main()
