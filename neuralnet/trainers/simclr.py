@@ -14,7 +14,7 @@ class SimCLRTrainer(Trainer):
         self.loader = loader
         self.temperature = temperature
 
-    def _nt_xent(self, z1, z2, temperature):
+    def _infoNCE(self, z1, z2, temperature):
         N = z1.shape[0]
         z = F.normalize(torch.cat([z1, z2]), dim=1)
         sim = z @ z.T / temperature
@@ -29,7 +29,7 @@ class SimCLRTrainer(Trainer):
             x1, x2 = x1.to(self.device), x2.to(self.device)
             _, z1 = self.model(x1)
             _, z2 = self.model(x2)
-            loss = self._nt_xent(z1, z2, self.temperature)
+            loss = self._infoNCE(z1, z2, self.temperature)
 
             self.optimizer.zero_grad()
             loss.backward()
