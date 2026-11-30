@@ -2,9 +2,10 @@ import torch
 import os
 
 class Trainer:
-    def __init__(self, model,loader, optimizer, ckpt_dir, ckpt_name, device) -> None:
-        self.device = device
-        self.model = model.to(device)
+    def __init__(self, model,loader, optimizer, ckpt_dir, ckpt_name, device = None) -> None:
+        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+
+        self.model = model.to(self.device)
         self.optimizer = optimizer
         self.ckpt_dir = ckpt_dir
         self.ckpt_name = ckpt_name
@@ -24,7 +25,6 @@ class Trainer:
         self.model.train()
         total, n = 0.0, 0
         for batch in self.loader:
-            batch = [b.to(self.device) for b in batch]
             loss = self.compute_loss(batch)
 
             self.optimizer.zero_grad()

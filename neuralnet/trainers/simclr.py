@@ -7,7 +7,6 @@ import torch.nn.functional as F
 class SimCLRTrainer(Trainer):
     def __init__(self, model, loader, lr=3e-4, temperature=0.07,
                  device=None, ckpt_dir="checkpoints", ckpt_name="last.pt"):
-        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         optimizer = torch.optim.Adam(model.parameters(), lr=lr)
         super().__init__(model, loader, optimizer, ckpt_dir, ckpt_name, device)
 
