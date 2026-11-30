@@ -1,0 +1,6 @@
+/__pycache__
+/.ipynb_checkpoints
+/neuralnet/__pycache__
+/neuralnet/models/__pycache__
+/neuralnet/models/__pycache__
+/neuralnet/trainers/__pycache__
