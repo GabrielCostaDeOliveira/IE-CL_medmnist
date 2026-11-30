@@ -2,7 +2,7 @@ import torch
 import os
 
 class Trainer:
-    def __init__(self, model, optimizer, ckpt_dir, ckpt_name, device) -> None:
+    def __init__(self, model,loader, optimizer, ckpt_dir, ckpt_name, device) -> None:
         self.device = device
         self.model = model.to(device)
         self.optimizer = optimizer
@@ -10,14 +10,30 @@ class Trainer:
         self.ckpt_name = ckpt_name
         self.losses = []
         self.start_epoch = 0
+        self.loader = loader
         os.makedirs(ckpt_dir, exist_ok=True)
 
     @property
     def ckpt_path(self):
         return os.path.join(self.ckpt_dir, self.ckpt_name)
 
-    def train_one_epoch(self):
+    def compute_loss(self, batch):
         raise NotImplementedError
+
+    def train_one_epoch(self):
+        self.model.train()
+        total, n = 0.0, 0
+        for batch in self.loader:
+            batch = [b.to(self.device) for b in batch]
+            loss = self.compute_loss(batch)
+
+            self.optimizer.zero_grad()
+            loss.backward()
+            self.optimizer.step()
+
+            total += loss.item()
+            n += 1
+        return total / max(n, 1)
 
     def fit(self, epochs, resume=True):
         if resume:
