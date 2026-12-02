@@ -1,0 +1,14 @@
+                                                                     precision    recall  f1-score   support
+
+                                                           basophil     0.9421    0.9344    0.9383       244
+                                                         eosinophil     0.9713    0.9760    0.9736       624
+                                                       erythroblast     0.9500    0.9164    0.9329       311
+immature granulocytes(myelocytes, metamyelocytes and promyelocytes)     0.8626    0.8895    0.8759       579
+                                                         lymphocyte     0.9252    0.9671    0.9457       243
+                                                           monocyte     0.8789    0.7923    0.8333       284
+                                                         neutrophil     0.9657    0.9730    0.9693       666
+                                                           platelet     0.9895    0.9979    0.9936       470
+
+                                                           accuracy                         0.9395      3421
+                                                          macro avg     0.9357    0.9308    0.9328      3421
+                                                       weighted avg     0.9394    0.9395    0.9391      3421

@@ -12,6 +12,8 @@ from neuralnet.models.logreg import LogisticRegression
 from neuralnet.trainers.logreg import LogRegTrainer
 from neuralnet.trainers.simclr import SimCLRTrainer
 
+from neuralnet.models.said import SAIBv2
+
 from medmnist import INFO
 
 from sklearn.metrics import classification_report
@@ -20,8 +22,8 @@ from sklearn.metrics import classification_report
 NUM_WORKERS = os.cpu_count()
 DIM_SIZE = 64
 PROJ_DIM = 128
-DATASET_NAME = "retinamnist"
-SUFFIX_NAME = "_refat"
+DATASET_NAME = "bloodmnist"
+SUFFIX_NAME = "_refat_saidv1"
 
 device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
 
@@ -52,8 +54,23 @@ def main():
     dataloader = DataLoader(dataclass, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
     model = simclr.SimCLR(proj_dim=PROJ_DIM)
-    trainer = SimCLRTrainer(model, dataloader, device=device, ckpt_name=f"last_simclr_{DATASET_NAME+SUFFIX_NAME}.pt")
-    trainer.fit(10)
+
+    said = SAIBv2(
+        batch_size = 256,
+        in_channels = 3,
+        img_size = DIM_SIZE,
+        p = 8
+        )
+
+    trainer = SimCLRTrainer (
+            model = model,
+            said= said,
+            loader=dataloader,
+            device=device,
+            ckpt_name=f"last_simclr_{DATASET_NAME+SUFFIX_NAME}.pt"
+    )
+
+    trainer.fit(100)
 
     ###### train log reg
 

@@ -22,7 +22,7 @@ class Trainer:
         raise NotImplementedError
 
     def train_one_epoch(self):
-        self.model.train()
+        self.set_train_mode()  
         total, n = 0.0, 0
         for batch in self.loader:
             loss = self.compute_loss(batch)
@@ -49,13 +49,25 @@ class Trainer:
             print(f"epoch {epoch}: loss {loss:.4f}")
             self.save(epoch)
 
-    def save(self, epoch):
-        torch.save({
-            "epoch": epoch,
+    def set_train_mode(self):
+        self.model.train()
+
+    def checkpoint_state(self):
+        return {
             "model": self.model.state_dict(),
             "optimizer": self.optimizer.state_dict(),
             "losses": self.losses,
-        }, self.ckpt_path)
+        }
+
+    def restore_state(self, ckpt):
+        self.model.load_state_dict(ckpt["model"])
+        self.optimizer.load_state_dict(ckpt["optimizer"])
+        self.losses = ckpt["losses"]
+
+
+    def save(self, epoch):
+        torch.save({"epoch": epoch, **self.checkpoint_state()}, self.ckpt_path)
+
 
     def load(self, path=None):
         path = path or self.ckpt_path
@@ -63,9 +75,7 @@ class Trainer:
             print("no checkpoint found, starting from scratch")
             return False
         ckpt = torch.load(path, map_location=self.device)
-        self.model.load_state_dict(ckpt["model"])
-        self.optimizer.load_state_dict(ckpt["optimizer"])
-        self.losses = ckpt["losses"]
+        self.restore_state(ckpt)
         self.start_epoch = ckpt["epoch"] + 1
         print(f"resumed from epoch {self.start_epoch}")
         return True
