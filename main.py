@@ -22,8 +22,8 @@ from sklearn.metrics import classification_report
 NUM_WORKERS = os.cpu_count()
 DIM_SIZE = 64
 PROJ_DIM = 128
-DATASET_NAME = "bloodmnist"
-SUFFIX_NAME = "_refat_saidv1"
+DATASET_NAME = "dermamnist"
+SUFFIX_NAME = "_refat_saidv1_full_sp"
 
 device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
 
@@ -50,7 +50,6 @@ def main():
 
     dataclass = DataClass(split="train", transform=data.ContrastiveTransformations(DIM_SIZE), size=DIM_SIZE, download=True)
 
-
     dataloader = DataLoader(dataclass, batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
     model = simclr.SimCLR(proj_dim=PROJ_DIM)
@@ -64,7 +63,7 @@ def main():
 
     trainer = SimCLRTrainer (
             model = model,
-            said= said,
+            saib= said,
             loader=dataloader,
             device=device,
             ckpt_name=f"last_simclr_{DATASET_NAME+SUFFIX_NAME}.pt"
@@ -81,7 +80,7 @@ def main():
     info = INFO[DATASET_NAME]
     logreg_model = LogisticRegression(dim_in=512, dim_out=len(info["label"]))
     logreg_trainer = LogRegTrainer(model=logreg_model, loader=feat_loader, ckpt_name=f"last_logreg_{DATASET_NAME + SUFFIX_NAME}.pt")
-    logreg_trainer.fit(50)
+    logreg_trainer.fit(100)
 
     ######### test evaluation 
 
