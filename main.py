@@ -12,7 +12,7 @@ from neuralnet.models.logreg import LogisticRegression
 from neuralnet.trainers.logreg import LogRegTrainer
 from neuralnet.trainers.simclr import SimCLRTrainer
 
-from neuralnet.models.said import SAIBv2
+from neuralnet.models.said import SAIBv3
 
 from medmnist import INFO
 
@@ -22,8 +22,9 @@ from sklearn.metrics import classification_report
 NUM_WORKERS = os.cpu_count()
 DIM_SIZE = 64
 PROJ_DIM = 128
-DATASET_NAME = "dermamnist"
-SUFFIX_NAME = "_refat_saidv1_full_sp"
+DATASET_NAME = "retinamnist"
+SUFFIX_NAME = "_refat_saidv3"
+EVAL_TRANSFORM = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5,), (0.5,))])
 
 device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
 
@@ -54,9 +55,8 @@ def main():
 
     model = simclr.SimCLR(proj_dim=PROJ_DIM)
 
-    said = SAIBv2(
+    said = SAIBv3(
         batch_size = 256,
-        in_channels = 3,
         img_size = DIM_SIZE,
         p = 8
         )
@@ -73,7 +73,7 @@ def main():
 
     ###### train log reg
 
-    train_ds = DataClass(split="train", transform=transforms.ToTensor(), size=DIM_SIZE, download=True)
+    train_ds = DataClass(split="train", transform=EVAL_TRANSFORM, size=DIM_SIZE, download=True)
 
     feat_loader  = DataLoader(make_feature(model, train_ds), batch_size=256, shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
 
@@ -84,7 +84,7 @@ def main():
 
     ######### test evaluation 
 
-    test_ds = DataClass(split="test", transform=transforms.ToTensor(), size=DIM_SIZE, download=True)
+    test_ds = DataClass(split="test", transform=EVAL_TRANSFORM, size=DIM_SIZE, download=True)
     test_feats, test_labels = make_feature(model, test_ds).tensors    # [N, 512], [N]
 
     logreg_model.eval()

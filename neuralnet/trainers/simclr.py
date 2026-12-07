@@ -26,18 +26,26 @@ class SimCLRTrainer(Trainer):
 
     @staticmethod
     def _entropy(z, eps=1e-6):
-        # H = 1/2 Σ_k log(2πe σ_k²): Gaussiana diagonal (hipótese da Eq. 16, p.6)
+        # H = 1/2 Σ_k log(2πe σ_k²): Gaussiana diagonal (hipótese da Eq. 16, p.6).
+        # Média por dimensão (não soma) para ficar na mesma escala do InfoNCE.
+        # z deve estar normalizado (F.normalize), senão a entropia é ilimitada:
+        # basta aumentar a escala de z para H -> +inf (colapso observado nas runs "_full").
         var = z.var(dim=0) + eps
-        return 0.5 * torch.log(2 * math.pi * math.e * var).sum()
+        return 0.5 * torch.log(2 * math.pi * math.e * var).mean()
 
     def _kl(self, z_saib, z_anchor, eps=1e-6):
+        # KL(p_phi || q), q = N(mu, sigma0² I) (Eq. 15-16, p.6), por dimensão:
+        #   -H(p_phi) + (||mu_phi - mu||² + tr(Σ_phi)) / (2 σ0² d) + 1/2 log(2π σ0²)
+        # Estatísticas da âncora são alvo fixo (detach): o KL regulariza o lado SAIB,
+        # e não empurra a variância da âncora para zero.
         d = z_anchor.shape[1]
+        z_anchor = z_anchor.detach()
         mu_phi = z_saib.mean(0)
         mu = z_anchor.mean(0)
         sigma0_sq = z_anchor.var(0).mean() + eps
-        return (self._entropy(z_saib)
-                + ((mu_phi - mu) ** 2).sum() / (2 * sigma0_sq)
-                + d / 2 * torch.log(2 * math.pi * sigma0_sq))
+        return (-self._entropy(z_saib)
+                + (((mu_phi - mu) ** 2).sum() + z_saib.var(0).sum()) / (2 * sigma0_sq * d)
+                + 0.5 * torch.log(2 * math.pi * sigma0_sq))
 
     def _infoNCE(self, z1, z2, temperature):
         N = z1.shape[0]
@@ -53,7 +61,12 @@ class SimCLRTrainer(Trainer):
         x2 = self.saib(x2)
         _, z1 = self.model(x1)
         _, z2 = self.model(x2)
-        return self._infoNCE(z1, z2, self.temperature) + self.beta * self._kl(z2.detach(), z1)   - self.lam * self._entropy(z2)  
+        nce = self._infoNCE(z1, z2, self.temperature)
+        n1, n2 = F.normalize(z1, dim=1), F.normalize(z2, dim=1)
+        kl = self._kl(n2, n1)
+        ent = self._entropy(n2)
+        self.last_terms = {"nce": nce.item(), "kl": kl.item(), "ent": ent.item()}
+        return nce + self.beta * kl - self.lam * ent
 
     def checkpoint_state(self):
         state = super().checkpoint_state()
